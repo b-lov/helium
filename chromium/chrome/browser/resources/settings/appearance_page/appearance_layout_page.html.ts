@@ -80,6 +80,36 @@ export function getHtml(this: SettingsAppearanceLayoutPageElement) {
         pref-key="helium.browser.zen_mode_top_chrome_pinned"
         label="$i18n{zenModePinToolbar}">
     </settings-toggle-button>
+    <settings-toggle-button class="hr"
+        pref-key="helium.browser.zen_mode_sidebar_hover"
+        ?hidden="${!this.showVerticalSettings_()}"
+        label="$i18n{zenModeSidebarHover}">
+    </settings-toggle-button>
+    <settings-toggle-button class="hr"
+        pref-key="helium.browser.zen_mode_sidebar_peek_on_tab_switch"
+        ?hidden="${!this.showVerticalSettings_()}"
+        label="$i18n{zenModeSidebarPeekOnTabSwitch}">
+    </settings-toggle-button>
+    <settings-toggle-button class="hr"
+        pref-key="helium.browser.zen_mode_top_chrome_hover"
+        label="$i18n{zenModeTopToolbarHover}">
+    </settings-toggle-button>
+    <div class="cr-row" ?hidden="${!this.showVerticalSettings_()}">
+      <div class="flex">$i18n{zenModeSidebarHideDelay}</div>
+      <settings-dropdown-menu
+          label="$i18n{zenModeSidebarHideDelay}"
+          pref-key="helium.browser.zen_mode_sidebar_hide_delay_ms"
+          .menuOptions="${this.zenModeHideDelayOptions_}">
+      </settings-dropdown-menu>
+    </div>
+    <div class="cr-row">
+      <div class="flex">$i18n{zenModeTopToolbarHideDelay}</div>
+      <settings-dropdown-menu
+          label="$i18n{zenModeTopToolbarHideDelay}"
+          pref-key="helium.browser.zen_mode_top_chrome_hide_delay_ms"
+          .menuOptions="${this.zenModeHideDelayOptions_}">
+      </settings-dropdown-menu>
+    </div>
   </div>
 </settings-section>
 <!--_html_template_end_-->`;

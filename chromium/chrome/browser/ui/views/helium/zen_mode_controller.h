@@ -19,6 +19,7 @@
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/animation/animation_delegate_views.h"
+#include "ui/views/focus/focus_manager.h"
 
 class AppMenuControl;
 class BrowserView;
@@ -29,7 +30,8 @@ class EventMonitor;
 
 class ZenModeController : public ui::EventObserver,
                           public views::AnimationDelegateViews,
-                          public AppMenuButtonObserver {
+                          public AppMenuButtonObserver,
+                          public views::FocusChangeListener {
  public:
   explicit ZenModeController(BrowserView& view);
   ~ZenModeController() override;
@@ -48,6 +50,7 @@ class ZenModeController : public ui::EventObserver,
   // Temporarily reveals the floating vertical sidebar in zen mode, or hides it
   // if a peek is already active.
   void PeekSideChrome();
+  void PeekSideChromeForTabSwitch();
 
   // Reveals or hides zen mode chrome for a drag at `point`, in this view's
   // coordinates, and lets it hide once the drag leaves the window.
@@ -74,6 +77,13 @@ class ZenModeController : public ui::EventObserver,
   void UpdateCollapseButtonVisibility();
   void UpdateRevealFromCursor();
   void RevealTopChromeImmediately();
+  void RevealTopChromeAnimated();
+  void HideTopChromePeek();
+  bool IsTopChromeShowing() const;
+  bool IsTopChromeHoverEnabled() const;
+  bool IsSidebarHoverEnabled() const;
+  base::TimeDelta GetTopChromeHideDelay() const;
+  base::TimeDelta GetSidebarHideDelay() const;
 
  private:
   // ui::EventObserver:
@@ -87,6 +97,12 @@ class ZenModeController : public ui::EventObserver,
   void AppMenuShown() override;
   void AppMenuClosed() override;
 
+  // views::FocusChangeListener:
+  void OnWillChangeFocus(views::View* focused_before,
+                         views::View* focused_now) override {}
+  void OnDidChangeFocus(views::View* focused_before,
+                        views::View* focused_now) override;
+
   void OnSideChromePinnedPrefChanged();
   void OnTopChromePinnedPrefChanged();
   void UpdatePinnedChromeLayout();
@@ -94,6 +110,7 @@ class ZenModeController : public ui::EventObserver,
   void UpdateEventMonitor(bool enabled);
   void StartCollapseTimer(base::TimeDelta delay);
   void OnSidePeekTimeout();
+  void OnTopPeekTimeout();
   bool IsLeavingSideGap(const gfx::Point& previous_point,
                         const gfx::Point& point) const;
   void UpdateRevealForPoint(const gfx::Point& point, int trigger_thickness);
@@ -118,6 +135,8 @@ class ZenModeController : public ui::EventObserver,
   gfx::SlideAnimation side_chrome_animation_;
   base::OneShotTimer cursor_exit_timer_;
   base::OneShotTimer side_peek_timer_;
+  base::OneShotTimer top_peek_timer_;
+  bool observing_focus_ = false;
   std::optional<gfx::Point> last_cursor_;
   bool enabled_ = false;
   bool reveal_paused_ = false;

@@ -29,6 +29,7 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/event_monitor.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/view_class_properties.h"
 
 #if BUILDFLAG(IS_MAC)
@@ -42,7 +43,6 @@ constexpr int kChromeHoverLeeway = 8;
 constexpr base::TimeDelta kRevealAnimationDuration = base::Milliseconds(200);
 constexpr base::TimeDelta kCursorExitGracePeriod = base::Milliseconds(3000);
 constexpr base::TimeDelta kHoverExitGracePeriod = base::Milliseconds(150);
-constexpr base::TimeDelta kSidePeekDuration = base::Milliseconds(2500);
 
 }  // namespace
 
@@ -89,6 +89,10 @@ void ZenModeController::AddedToWidget(AppMenuControl* app_menu) {
     app_menu_control_observation_.Observe(app_menu);
   }
 
+  if (auto* fm = view_->GetFocusManager(); fm && !observing_focus_) {
+    fm->AddFocusChangeListener(this);
+    observing_focus_ = true;
+  }
   tab_dragging_subscription_ =
       view_->browser_widget()->RegisterTabDraggingStatusChanged(
           base::IgnoreArgs<bool>(
@@ -97,6 +101,12 @@ void ZenModeController::AddedToWidget(AppMenuControl* app_menu) {
 }
 
 void ZenModeController::RemovedFromWidget() {
+  if (observing_focus_) {
+    if (auto* fm = view_->GetFocusManager()) {
+      fm->RemoveFocusChangeListener(this);
+    }
+    observing_focus_ = false;
+  }
   event_monitor_.reset();
   app_menu_control_observation_.Reset();
   tab_dragging_subscription_ = {};
@@ -119,7 +129,14 @@ void ZenModeController::OnFullscreenStateChanged() {
 
 void ZenModeController::OnWindowDeactivated() {
   side_peek_timer_.Stop();
-  UpdateReveal(/*reveal_top=*/false, /*reveal_side=*/false);
+  if (HasOpenBubbleFromTopContainer()) {
+    UpdateReveal(/*reveal_top=*/true, /*reveal_side=*/false);
+    return;
+  }
+  top_peek_timer_.Stop();
+  // Short delay so extension/profile popup bubbles become visible before
+  // UpdateReveal checks HasOpenBubbleFromTopContainer().
+  StartCollapseTimer(base::Milliseconds(200));
 }
 
 float ZenModeController::GetTopChromeRevealRatio() const {
@@ -150,6 +167,33 @@ bool ZenModeController::IsSideChromePinned() const {
 bool ZenModeController::IsTopChromePinned() const {
   return enabled_ && view_->GetProfile()->GetPrefs()->GetBoolean(
                          prefs::kHeliumZenModeTopChromePinned);
+}
+
+bool ZenModeController::IsTopChromeShowing() const {
+  return top_chrome_animation_.IsShowing() ||
+         top_chrome_animation_.GetCurrentValue() > 0.0f;
+}
+
+bool ZenModeController::IsTopChromeHoverEnabled() const {
+  return view_->GetProfile()->GetPrefs()->GetBoolean(
+      prefs::kHeliumZenModeTopChromeHover);
+}
+
+bool ZenModeController::IsSidebarHoverEnabled() const {
+  return view_->GetProfile()->GetPrefs()->GetBoolean(
+      prefs::kHeliumZenModeSidebarHover);
+}
+
+base::TimeDelta ZenModeController::GetTopChromeHideDelay() const {
+  const int ms = view_->GetProfile()->GetPrefs()->GetInteger(
+      prefs::kHeliumZenModeTopChromeHideDelayMs);
+  return base::Milliseconds(std::max(250, ms));
+}
+
+base::TimeDelta ZenModeController::GetSidebarHideDelay() const {
+  const int ms = view_->GetProfile()->GetPrefs()->GetInteger(
+      prefs::kHeliumZenModeSidebarHideDelayMs);
+  return base::Milliseconds(std::max(250, ms));
 }
 
 void ZenModeController::ToggleSideChrome() {
@@ -185,7 +229,21 @@ void ZenModeController::PeekSideChrome() {
   }
 
   cursor_exit_timer_.Stop();
-  side_peek_timer_.Start(FROM_HERE, kSidePeekDuration,
+  side_peek_timer_.Start(FROM_HERE, GetSidebarHideDelay(),
+                         base::BindOnce(&ZenModeController::OnSidePeekTimeout,
+                                        base::Unretained(this)));
+  UpdateReveal(top_chrome_animation_.IsShowing(), /*reveal_side=*/true);
+}
+
+void ZenModeController::PeekSideChromeForTabSwitch() {
+  if (!IsEnabled() || !view_->ShouldDrawVerticalTabStrip() ||
+      IsSideChromePinned() ||
+      !view_->GetProfile()->GetPrefs()->GetBoolean(
+          prefs::kHeliumZenModeSidebarPeekOnTabSwitch)) {
+    return;
+  }
+  cursor_exit_timer_.Stop();
+  side_peek_timer_.Start(FROM_HERE, GetSidebarHideDelay(),
                          base::BindOnce(&ZenModeController::OnSidePeekTimeout,
                                         base::Unretained(this)));
   UpdateReveal(top_chrome_animation_.IsShowing(), /*reveal_side=*/true);
@@ -193,6 +251,61 @@ void ZenModeController::PeekSideChrome() {
 
 void ZenModeController::OnSidePeekTimeout() {
   UpdateRevealFromCursor();
+}
+
+void ZenModeController::RevealTopChromeAnimated() {
+  if (!enabled_) {
+    return;
+  }
+  cursor_exit_timer_.Stop();
+  top_peek_timer_.Start(FROM_HERE, GetTopChromeHideDelay(),
+                        base::BindOnce(&ZenModeController::OnTopPeekTimeout,
+                                       base::Unretained(this)));
+  if (!top_chrome_animation_.IsShowing()) {
+    top_chrome_animation_.Show();
+    if (view_->toolbar()) {
+      view_->toolbar()->AbortToolbarContainerAnimationsForZenReveal();
+    }
+  }
+  UpdateTopChromeLayout();
+  view_->DeprecatedLayoutImmediately();
+}
+
+void ZenModeController::HideTopChromePeek() {
+  if (!enabled_ || IsTopChromePinned()) {
+    return;
+  }
+  top_peek_timer_.Stop();
+  cursor_exit_timer_.Stop();
+  if (top_chrome_animation_.IsShowing()) {
+    top_chrome_animation_.Hide();
+  }
+}
+
+void ZenModeController::OnTopPeekTimeout() {
+  UpdateRevealFromCursor();
+}
+
+void ZenModeController::OnDidChangeFocus(views::View* focused_before,
+                                         views::View* focused_now) {
+  if (!enabled_ || IsTopChromePinned() || !view_->toolbar() ||
+      !view_->toolbar()->location_bar_view()) {
+    return;
+  }
+  auto* loc = view_->toolbar()->location_bar_view();
+  const bool was_in_omnibox = focused_before && loc->Contains(focused_before);
+  const bool now_in_omnibox = focused_now && loc->Contains(focused_now);
+  const bool now_in_top_container =
+      focused_now && view_->top_container() &&
+      view_->top_container()->Contains(focused_now);
+  // When focused_now is null, focus is moving to a popup/bubble widget or
+  // another window; let OnWindowDeactivated() decide after its grace timer
+  // so extension popups (uBlock, Bitwarden, Surfshark) never flicker.
+  if (was_in_omnibox && focused_now && !now_in_omnibox &&
+      !now_in_top_container) {
+    top_peek_timer_.Stop();
+    UpdateReveal(/*reveal_top=*/false, side_chrome_animation_.IsShowing());
+  }
 }
 
 void ZenModeController::OnSideChromePinnedPrefChanged() {
@@ -304,6 +417,7 @@ void ZenModeController::UpdateState() {
                                            mode_enabled);
   if (!enabled_) {
     side_peek_timer_.Stop();
+    top_peek_timer_.Stop();
   }
 
   if (enabled_) {
@@ -357,7 +471,8 @@ void ZenModeController::UpdateEventMonitor(bool enabled) {
   if (!event_monitor_) {
     event_monitor_ = views::EventMonitor::CreateWindowMonitor(
         this, view_->GetWidget()->GetNativeWindow(),
-        {ui::EventType::kMouseMoved, ui::EventType::kMouseExited});
+        {ui::EventType::kMouseMoved, ui::EventType::kMouseExited,
+         ui::EventType::kKeyPressed});
   }
 }
 
@@ -424,7 +539,8 @@ void ZenModeController::UpdateRevealForPoint(const gfx::Point& point,
 
   const bool in_top_trigger = IsPointInTopTrigger(point, trigger_thickness);
   const bool in_top_chrome = IsPointInTopChromeBounds(point);
-  const bool reveal_top = in_top_trigger || in_top_chrome;
+  const bool reveal_top = (IsTopChromeHoverEnabled() && in_top_trigger) ||
+                          (top_chrome_animation_.IsShowing() && in_top_chrome);
 
   // Top bar takes precedence: don't reveal side chrome when the cursor
   // is in the top trigger zone or over the revealed top chrome.
@@ -433,7 +549,8 @@ void ZenModeController::UpdateRevealForPoint(const gfx::Point& point,
   const bool moving_out_through_side_gap =
       previous_cursor && IsLeavingSideGap(*previous_cursor, point);
   const bool reveal_side = !reveal_top && !moving_out_through_side_gap &&
-                           (in_side_trigger || in_side_chrome);
+                           ((IsSidebarHoverEnabled() && in_side_trigger) ||
+                            (side_chrome_animation_.IsShowing() && in_side_chrome));
 
   // Defer the collapse briefly so quick excursions don't cause the
   // chrome to snap closed.
@@ -504,9 +621,12 @@ void ZenModeController::UpdateReveal(bool reveal_top, bool reveal_side) {
     reveal_side = false;
   }
 
-  // Keep the floating sidebar visible while a keyboard peek is active.
+  // Keep the floating sidebar / top bar visible while a keyboard peek is active.
   if (side_peek_timer_.IsRunning() && view_->ShouldDrawVerticalTabStrip()) {
     reveal_side = true;
+  }
+  if (top_peek_timer_.IsRunning()) {
+    reveal_top = true;
   }
 
   // Pinned VTS stays visible regardless of cursor position.
@@ -669,30 +789,11 @@ bool IsOpenBubbleAnchoredInViewSubtree(views::Widget* widget,
   return anchor_view && anchor_root->Contains(anchor_view);
 }
 
-bool IsSidePanelOpen(const SidePanel* side_panel) {
-  if (!side_panel) {
-    return false;
-  }
-
-  switch (side_panel->state()) {
-    case SidePanel::State::kOpening:
-    case SidePanel::State::kOpen:
-      return true;
-    case SidePanel::State::kClosing:
-    case SidePanel::State::kClosed:
-      return false;
-  }
-
-  NOTREACHED();
-}
-
 }  // namespace
 
 bool ZenModeController::HasOpenBubbleFromTopContainer() const {
-  if (IsSidePanelOpen(view_->side_panel())) {
-    return true;
-  }
-
+  // Do not pin the floating top bar open just because a side panel
+  // (e.g. Claude extension) is open.
   if (!view_->top_container() || !view_->GetWidget()) {
     return false;
   }
@@ -762,6 +863,31 @@ bool ZenModeController::GetCursorLocationInBrowserView(
   return true;
 }
 void ZenModeController::OnEvent(const ui::Event& event) {
+  if (event.type() == ui::EventType::kKeyPressed) {
+    if (enabled_ && event.AsKeyEvent()->key_code() == ui::VKEY_ESCAPE) {
+      const bool top_open = !IsTopChromePinned() && IsTopChromeShowing();
+      const bool side_open = !IsSideChromePinned() &&
+                             (side_chrome_animation_.IsShowing() ||
+                              side_chrome_animation_.GetCurrentValue() > 0.0f);
+      if (top_open) {
+        HideTopChromePeek();
+        if (view_->toolbar() && view_->toolbar()->location_bar_view() &&
+            view_->toolbar()->location_bar_view()->HasFocus()) {
+          if (auto* wc = view_->GetActiveWebContents()) {
+            wc->Focus();
+          }
+        }
+      }
+      if (side_open) {
+        side_peek_timer_.Stop();
+        cursor_exit_timer_.Stop();
+        if (side_chrome_animation_.IsShowing()) {
+          side_chrome_animation_.Hide();
+        }
+      }
+    }
+    return;
+  }
   if (!enabled_ || !event.IsMouseEvent()) {
     return;
   }

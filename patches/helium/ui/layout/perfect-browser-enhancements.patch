@@ -1,0 +1,274 @@
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -537,6 +537,20 @@
+ // A boolean pref set to true if the top toolbar is pinned in zen mode.
+ inline constexpr char kHeliumZenModeTopChromePinned[] =
+     "helium.browser.zen_mode_top_chrome_pinned";
++
++// Whether hovering the window edges reveals the top bar / sidebar in zen mode.
++inline constexpr char kHeliumZenModeTopChromeHover[] =
++    "helium.browser.zen_mode_top_chrome_hover";
++inline constexpr char kHeliumZenModeSidebarHover[] =
++    "helium.browser.zen_mode_sidebar_hover";
++
++// Auto-hide delay in milliseconds for keyboard-peeked top bar / sidebar.
++inline constexpr char kHeliumZenModeTopChromeHideDelayMs[] =
++    "helium.browser.zen_mode_top_chrome_hide_delay_ms";
++inline constexpr char kHeliumZenModeSidebarHideDelayMs[] =
++    "helium.browser.zen_mode_sidebar_hide_delay_ms";
++inline constexpr char kHeliumZenModeSidebarPeekOnTabSwitch[] =
++    "helium.browser.zen_mode_sidebar_peek_on_tab_switch";
+ 
+ // A boolean pref set to true if the address bar should be centered.
+ // When false, the address bar uses the full available width.
+--- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
++++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+@@ -41,6 +41,11 @@
+   registry->RegisterBooleanPref(prefs::kHeliumZenMode, false);
+   registry->RegisterBooleanPref(prefs::kHeliumZenModeSidebarPinned, false);
+   registry->RegisterBooleanPref(prefs::kHeliumZenModeTopChromePinned, false);
++  registry->RegisterBooleanPref(prefs::kHeliumZenModeTopChromeHover, true);
++  registry->RegisterBooleanPref(prefs::kHeliumZenModeSidebarHover, true);
++  registry->RegisterIntegerPref(prefs::kHeliumZenModeTopChromeHideDelayMs, 2500);
++  registry->RegisterIntegerPref(prefs::kHeliumZenModeSidebarHideDelayMs, 2500);
++  registry->RegisterBooleanPref(prefs::kHeliumZenModeSidebarPeekOnTabSwitch, true);
+ }
+ 
+ void MigrateHoverCardMemoryPref(PrefService* local_prefs) {
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -238,6 +238,16 @@
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kHeliumZenModeTopChromePinned] =
+       settings_api::PrefType::kBoolean;
++  (*s_allowlist)[::prefs::kHeliumZenModeTopChromeHover] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[::prefs::kHeliumZenModeSidebarHover] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[::prefs::kHeliumZenModeTopChromeHideDelayMs] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[::prefs::kHeliumZenModeSidebarHideDelayMs] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[::prefs::kHeliumZenModeSidebarPeekOnTabSwitch] =
++      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kHeliumNativeFrameMaterials] =
+       settings_api::PrefType::kBoolean;
+ 
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -400,6 +400,21 @@
+     </message>
+     <message name="IDS_SETTINGS_ZEN_PIN_TOP_TOOLBAR" desc="Description for the toggle to pin the top bar when in Zen mode.">
+       Always show the top bar
++    </message>
++    <message name="IDS_SETTINGS_ZEN_TOP_TOOLBAR_HOVER" desc="Toggle to reveal the top bar when hovering the top edge in Frameless mode.">
++      Show top bar on hover
++    </message>
++    <message name="IDS_SETTINGS_ZEN_SIDEBAR_HOVER" desc="Toggle to reveal the vertical sidebar when hovering the side edge in Frameless mode.">
++      Show sidebar on hover
++    </message>
++    <message name="IDS_SETTINGS_ZEN_TOP_TOOLBAR_HIDE_DELAY" desc="Delay before the top bar automatically hides in Frameless mode.">
++      Top bar auto-hide delay
++    </message>
++    <message name="IDS_SETTINGS_ZEN_SIDEBAR_HIDE_DELAY" desc="Delay before the sidebar automatically hides in Frameless mode.">
++      Sidebar auto-hide delay
++    </message>
++    <message name="IDS_SETTINGS_ZEN_SIDEBAR_PEEK_ON_TAB_SWITCH" desc="Toggle to briefly reveal the vertical sidebar when switching tabs with Ctrl+Tab in Frameless mode.">
++      Peek sidebar when switching tabs
+     </message>
+     <message name="IDS_SETTINGS_SHOW_HOME_BUTTON" desc="Label for the checkbox which enables or disables showing the home button in the toolbar.">
+       Show home button
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -615,6 +615,11 @@
+       {"browserZenModeDescription", IDS_SETTINGS_BROWSER_ZEN_MODE_DESCRIPTION},
+       {"zenModePinSidebar", IDS_SETTINGS_ZEN_PIN_SIDEBAR},
+       {"zenModePinToolbar", IDS_SETTINGS_ZEN_PIN_TOP_TOOLBAR},
++      {"zenModeTopToolbarHover", IDS_SETTINGS_ZEN_TOP_TOOLBAR_HOVER},
++      {"zenModeSidebarHover", IDS_SETTINGS_ZEN_SIDEBAR_HOVER},
++      {"zenModeTopToolbarHideDelay", IDS_SETTINGS_ZEN_TOP_TOOLBAR_HIDE_DELAY},
++      {"zenModeSidebarHideDelay", IDS_SETTINGS_ZEN_SIDEBAR_HIDE_DELAY},
++      {"zenModeSidebarPeekOnTabSwitch", IDS_SETTINGS_ZEN_SIDEBAR_PEEK_ON_TAB_SWITCH},
+       {"centeredLocationBar", IDS_SETTINGS_CENTERED_LOCATION_BAR},
+       {"verticalCollapseShortcut", IDS_SETTINGS_VERTICAL_COLLAPSE_SHORTCUT},
+       {"minimalLocationBar", IDS_SETTINGS_MINIMAL_LOCATION_BAR},
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -361,6 +361,7 @@
+     IDC_DEV_TOOLS,
+     IDC_DEV_TOOLS_TOGGLE,
+     IDC_TAB_SEARCH,
++    IDC_PEEK_ZEN_MODE_SIDEBAR,
+ };
+ 
+ std::vector<AcceleratorMapping>* GetAcceleratorsPointer() {
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -2626,10 +2626,20 @@
+     return;
+   }
+ 
+-  // In zen mode, snap the toolbar to fully shown so the omnibox is visible
+-  // and can receive focus.  A synchronous layout is required so the toolbar
+-  // has non-zero height before FocusLocation runs.
+-  zen_mode_.RevealTopChromeImmediately();
++  if (zen_mode_.IsEnabled() && !zen_mode_.IsTopChromePinned()) {
++    if (zen_mode_.IsTopChromeShowing() && toolbar_ &&
++        toolbar_->location_bar_view() &&
++        toolbar_->location_bar_view()->HasFocus()) {
++      zen_mode_.HideTopChromePeek();
++      if (auto* wc = GetActiveWebContents()) {
++        wc->Focus();
++      }
++      return;
++    }
++    zen_mode_.RevealTopChromeAnimated();
++  } else {
++    zen_mode_.RevealTopChromeImmediately();
++  }
+ 
+   LocationBar* location_bar = GetLocationBar();
+   location_bar->FocusLocation(is_user_initiated,
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -396,11 +396,7 @@
+       }
+     }
+ 
+-    outline.color.color = kColorToolbarContentAreaSeparator;
+-    outline.top = round_top;
+-    outline.leading = round_leading;
+-    outline.bottom = true;
+-    outline.trailing = round_trailing;
++    // Outline intentionally disabled for cleaner floating card look.
+   }
+ 
+   background->SetCorners(corners);
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -818,6 +818,9 @@
+           browser_,
+           TabStripUserGestureDetails(
+               TabStripUserGestureDetails::GestureType::kKeyboard, time_stamp));
++      if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_)) {
++        browser_view->zen_mode().PeekSideChromeForTabSwitch();
++      }
+       break;
+     case IDC_SELECT_PREVIOUS_TAB:
+       base::RecordAction(base::UserMetricsAction("Accel_SelectPreviousTab"));
+@@ -825,6 +828,9 @@
+           browser_,
+           TabStripUserGestureDetails(
+               TabStripUserGestureDetails::GestureType::kKeyboard, time_stamp));
++      if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_)) {
++        browser_view->zen_mode().PeekSideChromeForTabSwitch();
++      }
+       break;
+     case IDC_CYCLE_TO_NEXT_TAB:
+       if (IsCtrlTabMruEnabled(browser_)) {
+@@ -840,6 +846,9 @@
+                           TabStripUserGestureDetails::GestureType::kKeyboard,
+                           time_stamp));
+       }
++      if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_)) {
++        browser_view->zen_mode().PeekSideChromeForTabSwitch();
++      }
+       break;
+     case IDC_CYCLE_TO_PREV_TAB:
+       if (IsCtrlTabMruEnabled(browser_)) {
+@@ -854,6 +863,9 @@
+             browser_, TabStripUserGestureDetails(
+                           TabStripUserGestureDetails::GestureType::kKeyboard,
+                           time_stamp));
++      }
++      if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_)) {
++        browser_view->zen_mode().PeekSideChromeForTabSwitch();
+       }
+       break;
+     case IDC_MOVE_TAB_NEXT:
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -1164,10 +1164,35 @@
+     auto top_container_params =
+         parent_params.InLocalCoordinates(parent_params.visual_client_area);
+ 
++    const bool floating_top_chrome =
++        zen.enabled && !zen.top_pinned;
++    if (floating_top_chrome) {
++      const int avail_w = std::max(
++          0, top_container_params.visual_client_area.width() -
++                 2 * kZenModeVTSPadding);
++      top_container_params.visual_client_area.set_width(avail_w);
++    }
+     const gfx::Rect top_container_local_bounds = CalculateTopContainerLayout(
+         top_container_layout, top_container_params, needs_exclusion);
+     top_container_layout.bounds = GetTopContainerBoundsInParent(
+         top_container_local_bounds, parent_params);
++    if (floating_top_chrome && top_container_layout.bounds.height() > 0) {
++      constexpr int kFloatingTopExtraVerticalPadding = 6;
++      const int top_pad = ScaleExtent(kZenModeVTSPadding, zen.top_chrome_ratio);
++      const int extra_v_pad =
++          ScaleExtent(kFloatingTopExtraVerticalPadding, zen.top_chrome_ratio);
++      for (auto& [child, child_layout] : top_container_layout.children) {
++        child_layout.bounds.Offset(0, extra_v_pad);
++      }
++      top_container_layout.bounds.set_x(
++          parent_params.visual_client_area.x() + kZenModeVTSPadding);
++      top_container_layout.bounds.set_width(
++          std::max(0, parent_params.visual_client_area.width() -
++                          2 * kZenModeVTSPadding));
++      top_container_layout.bounds.set_height(
++          top_container_layout.bounds.height() + 2 * extra_v_pad);
++      top_container_layout.bounds.Offset(0, top_pad);
++    }
+ 
+     if (layout_data_->tab_strip_type == TabStripType::kVertical &&
+         !zen.floating_vertical_tab_strip) {
+@@ -1231,7 +1256,9 @@
+       auto it = layout.children.find(views().vertical_tab_strip_region_view);
+       if (it != layout.children.end()) {
+         const int tc_bottom = top_container_layout.bounds.bottom();
+-        const int floating_top = tc_bottom + zen.vertical_tab_strip_top_padding;
++        const int floating_top =
++            tc_bottom + (floating_top_chrome ? kZenModeVTSPadding
++                                             : zen.vertical_tab_strip_top_padding);
+         if (it->second.bounds.y() < floating_top) {
+           it->second.bounds.set_y(floating_top);
+           it->second.bounds.set_height(
+@@ -1783,6 +1810,28 @@
+     background->SetVisible(true);
+   }
+ 
++  if (zen.enabled && !zen.top_pinned && !frame_has_top_border) {
++    if (zen.top_chrome_ratio <= 0.0f) {
++      background->SetVisible(false);
++      background->SetCorners({});
++      background->SetOutline({});
++      return;
++    }
++    background->SetVisible(true);
++    background->SetPrimaryColor(CustomCornersBackground::ToolbarTheme());
++    CustomCornersBackground::Corner rounded;
++    rounded.type = CustomCornersBackground::CornerType::kRounded;
++    rounded.radius = GetGenericFrameRadius();
++    CustomCornersBackground::Corners corners;
++    corners[CornerOrientation::kTopLeading] = rounded;
++    corners[CornerOrientation::kTopTrailing] = rounded;
++    corners[CornerOrientation::kBottomLeading] = rounded;
++    corners[CornerOrientation::kBottomTrailing] = rounded;
++    background->SetCorners(corners);
++    background->SetOutline({});
++    return;
++  }
++
+   if (zen.enabled && !frame_has_top_border) {
+     if (zen_hiding) {
+       background->SetPrimaryColor(CustomCornersBackground::FrameTheme());
+@@ -1803,6 +1852,7 @@
+       corners[CornerOrientation::kTopTrailing] = window_corner;
+     }
+     background->SetCorners(corners);
++    background->SetOutline({});
+     return;
+   }
+ 

@@ -4,6 +4,8 @@
 
 import '../controls/controlled_radio_button.js';
 import '../controls/settings_radio_group.js';
+import '../controls/settings_dropdown_menu.js';
+import type {DropdownMenuOptionList} from '../controls/settings_dropdown_menu.js';
 import '../controls/settings_toggle_button.js';
 import '../settings_page/settings_section.js';
 
@@ -56,6 +58,7 @@ export class SettingsAppearanceLayoutPageElement extends
       tabStripUnificationEnabled_: {type: Boolean},
       zenModePref_: {type: Object},
       zenModeSidebarPinnedPref_: {type: Object},
+      zenModeHideDelayOptions_: {type: Array},
     };
   }
 
@@ -64,6 +67,17 @@ export class SettingsAppearanceLayoutPageElement extends
   protected accessor zenModePref_: PrefObject<boolean>|undefined = undefined;
   protected accessor zenModeSidebarPinnedPref_: PrefObject<boolean>|undefined =
       undefined;
+  protected accessor zenModeHideDelayOptions_: DropdownMenuOptionList = [
+    {value: 500, name: '0.5 s'},
+    {value: 1000, name: '1 s'},
+    {value: 1500, name: '1.5 s'},
+    {value: 2000, name: '2 s'},
+    {value: 2500, name: '2.5 s'},
+    {value: 3000, name: '3 s'},
+    {value: 4000, name: '4 s'},
+    {value: 6000, name: '6 s'},
+    {value: 10000, name: '10 s'},
+  ];
 
   protected accessor browserLayoutOptions_: BrowserLayoutOption[] = [
     {
