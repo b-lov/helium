@@ -41,15 +41,14 @@
      return available_space;
    }
  
-@@ -716,6 +703,7 @@ gfx::Rect MultiContentsView::CalculateSe
+@@ -716,6 +703,6 @@ gfx::Rect MultiContentsView::CalculateSe
        gfx::Rect(available_space.origin(), {width, separator_height}));
  
    const bool should_show_leading =
-+      contents_separators_.leading_side_chrome_attached ||
        drop_target_view_->side() == MultiContentsDropTargetView::DropSide::START;
    const int leading_separator_width =
        should_show_leading
-@@ -726,6 +714,7 @@ gfx::Rect MultiContentsView::CalculateSe
+@@ -726,6 +713,7 @@ gfx::Rect MultiContentsView::CalculateSe
        gfx::Rect(available_space.origin(), {leading_separator_width, height}));
  
    const bool should_show_trailing =
@@ -57,7 +56,7 @@
        drop_target_view_->side() == MultiContentsDropTargetView::DropSide::END;
  
    const int trailing_separator_width =
-@@ -737,27 +726,6 @@ gfx::Rect MultiContentsView::CalculateSe
+@@ -737,27 +725,6 @@ gfx::Rect MultiContentsView::CalculateSe
        gfx::Rect(available_space.right() - trailing_separator_width,
                  available_space.y(), trailing_separator_width, height));
  
