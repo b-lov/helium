@@ -41,13 +41,6 @@
      return available_space;
    }
  
-@@ -716,6 +703,6 @@ gfx::Rect MultiContentsView::CalculateSe
-       gfx::Rect(available_space.origin(), {width, separator_height}));
- 
-   const bool should_show_leading =
-       drop_target_view_->side() == MultiContentsDropTargetView::DropSide::START;
-   const int leading_separator_width =
-       should_show_leading
 @@ -726,6 +713,7 @@ gfx::Rect MultiContentsView::CalculateSe
        gfx::Rect(available_space.origin(), {leading_separator_width, height}));
  
