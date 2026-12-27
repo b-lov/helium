@@ -10,18 +10,21 @@
    E_CPONLY(kColorToolbarFeaturePromoHighlight) \
 --- a/chrome/browser/ui/views/frame/contents_separator.cc
 +++ b/chrome/browser/ui/views/frame/contents_separator.cc
-@@ -29,9 +29,9 @@ ContentsSeparator::CreateContentsSeparat
+@@ -29,12 +29,10 @@ ContentsSeparator::CreateContentsSeparat
  
  ContentsSeparator::ContentsSeparator(bool create_layer) {
    SetBackground(create_layer ? views::CreateLayerBasedSolidBackground(
 -                                   kColorToolbarContentAreaSeparator)
-+                                   kColorToolbarContentAreaSeparatorSolid)
++                                   SK_ColorTRANSPARENT)
                               : views::CreateSolidBackground(
 -                                   kColorToolbarContentAreaSeparator));
-+                                   kColorToolbarContentAreaSeparatorSolid));
++                                   SK_ColorTRANSPARENT));
  
-   // BrowserViewLayout will respect either the height or width of this,
-   // depending on orientation, not simultaneously both.
+-  // BrowserViewLayout will respect either the height or width of this,
+-  // depending on orientation, not simultaneously both.
+-  SetPreferredSize(
+-      gfx::Size(views::Separator::kThickness, views::Separator::kThickness));
++  SetPreferredSize(gfx::Size(0, 0));
 --- a/chrome/browser/ui/color/linux/native_chrome_color_mixer_linux.cc
 +++ b/chrome/browser/ui/color/linux/native_chrome_color_mixer_linux.cc
 @@ -6,6 +6,8 @@

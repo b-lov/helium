@@ -166,6 +166,10 @@ void AddHeliumChromeColorMixer(ui::ColorProvider* provider,
       kColorToolbarContentAreaSeparator, kColorToolbar);
 
   if (!ShouldApplyChromeMaterialOverrides(key)) {
+    // Match address bar (toolbar) color to vertical tab strip (frame) color
+    // even when a policy/custom theme (e.g. Omarchy BrowserThemeColor) is set.
+    mixer[kColorToolbar] = {ui::kColorFrameActive};
+    mixer[kColorBookmarkBarBackground] = {kColorToolbar};
     return;
   }
 
