@@ -1,6 +1,6 @@
 --- a/chrome/browser/themes/custom_theme_supplier.cc
 +++ b/chrome/browser/themes/custom_theme_supplier.cc
-@@ -225,4 +225,8 @@ void CustomThemeSupplier::AddColorMixers(
+@@ -225,4 +225,18 @@ void CustomThemeSupplier::AddColorMixers(
      mixer[kColorNewTabButtonBackgroundFrameActive] = {SK_ColorTRANSPARENT};
      mixer[kColorNewTabButtonBackgroundFrameInactive] = {SK_ColorTRANSPARENT};
    }
@@ -8,4 +8,13 @@
 +  // Match address bar (toolbar) color to vertical tab strip (frame) color.
 +  mixer[kColorToolbar] = {ui::kColorFrameActive};
 +  mixer[kColorBookmarkBarBackground] = {kColorToolbar};
++  // Restore distinct active/selected tab highlight (like Helium default).
++  for (const ui::ColorId id : {kColorTabBackgroundActiveFrameActive,
++                               kColorTabBackgroundActiveFrameInactive,
++                               kColorTabBackgroundSelectedFrameActive,
++                               kColorTabBackgroundSelectedFrameInactive,
++                               kColorTabBackgroundSelectedHoverFrameActive,
++                               kColorTabBackgroundSelectedHoverFrameInactive}) {
++    mixer[id] = {kColorLocationBarBackground};
++  }
  }

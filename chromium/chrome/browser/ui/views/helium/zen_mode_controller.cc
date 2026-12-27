@@ -337,6 +337,12 @@ void ZenModeController::UpdateState() {
     }
   }
 
+  if (enabled_ && !IsTopChromePinned() && view_->top_container() &&
+      view_->top_container()->parent() == &view_.get()) {
+    view_->ReorderChildView(view_->top_container(),
+                            view_->children().size() - 1);
+  }
+
   if (view_->multi_contents_view()) {
     view_->multi_contents_view()->MaybeUpdateContentsBorderAndOverlay();
   }

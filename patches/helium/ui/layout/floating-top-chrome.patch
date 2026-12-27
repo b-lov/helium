@@ -1,0 +1,44 @@
+--- a/chrome/browser/ui/views/frame/top_container_view.cc
++++ b/chrome/browser/ui/views/frame/top_container_view.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/ui/views/frame/themed_background.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/compositor/layer.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/views/paint_info.h"
+ #include "ui/views/view_class_properties.h"
+@@ -24,6 +25,9 @@ TopContainerView::TopContainerView(BrowserView* browser_view)
+     : browser_view_(browser_view) {
+   SetProperty(views::kElementIdentifierKey, kTopContainerElementId);
+   SetProperty(views::kViewDoesNotLayOutChildren, true);
++  // Paint to a layer so top container can float above WebContents in zen mode.
++  SetPaintToLayer();
++  layer()->SetFillsBoundsOpaquely(false);
+ 
+   // Note: The colors will be set during layout, so these don't matter.
+   auto background = std::make_unique<CustomCornersBackground>(
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -1214,7 +1214,9 @@ views::ProposedLayout BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+       }
+     }
+ 
+-    params.SetTop(top_container_layout.bounds.bottom());
++    if (!zen.enabled || zen.top_pinned) {
++      params.SetTop(top_container_layout.bounds.bottom());
++    }
+ 
+     if (zen.enabled) {
+       AdjustTopContainerForZenMode(top_container_layout, params,
+@@ -1388,7 +1390,9 @@ views::ProposedLayout BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+         params.InLocalCoordinates(params.visual_client_area), needs_exclusion);
+     top_container_layout.bounds =
+         GetTopContainerBoundsInParent(top_container_local_bounds, params);
+-    params.SetTop(top_container_layout.bounds.bottom());
++    if (!zen.enabled || zen.top_pinned) {
++      params.SetTop(top_container_layout.bounds.bottom());
++    }
+   }
+ 
+   if (layout_data_->tab_strip_type == TabStripType::kVertical &&
