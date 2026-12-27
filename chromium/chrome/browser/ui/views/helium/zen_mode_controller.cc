@@ -42,6 +42,7 @@ constexpr int kChromeHoverLeeway = 8;
 constexpr base::TimeDelta kRevealAnimationDuration = base::Milliseconds(200);
 constexpr base::TimeDelta kCursorExitGracePeriod = base::Milliseconds(3000);
 constexpr base::TimeDelta kHoverExitGracePeriod = base::Milliseconds(150);
+constexpr base::TimeDelta kSidePeekDuration = base::Milliseconds(2500);
 
 }  // namespace
 
@@ -117,6 +118,7 @@ void ZenModeController::OnFullscreenStateChanged() {
 }
 
 void ZenModeController::OnWindowDeactivated() {
+  side_peek_timer_.Stop();
   UpdateReveal(/*reveal_top=*/false, /*reveal_side=*/false);
 }
 
@@ -168,6 +170,29 @@ void ZenModeController::ToggleTopChrome() {
   const bool was_pinned = IsTopChromePinned();
   view_->GetProfile()->GetPrefs()->SetBoolean(
       prefs::kHeliumZenModeTopChromePinned, !was_pinned);
+}
+
+void ZenModeController::PeekSideChrome() {
+  if (!IsEnabled() || !view_->ShouldDrawVerticalTabStrip() ||
+      IsSideChromePinned()) {
+    return;
+  }
+
+  if (side_peek_timer_.IsRunning()) {
+    side_peek_timer_.Stop();
+    UpdateReveal(top_chrome_animation_.IsShowing(), /*reveal_side=*/false);
+    return;
+  }
+
+  cursor_exit_timer_.Stop();
+  side_peek_timer_.Start(FROM_HERE, kSidePeekDuration,
+                         base::BindOnce(&ZenModeController::OnSidePeekTimeout,
+                                        base::Unretained(this)));
+  UpdateReveal(top_chrome_animation_.IsShowing(), /*reveal_side=*/true);
+}
+
+void ZenModeController::OnSidePeekTimeout() {
+  UpdateRevealFromCursor();
 }
 
 void ZenModeController::OnSideChromePinnedPrefChanged() {
@@ -271,8 +296,15 @@ void ZenModeController::UpdateState() {
   }
 
   enabled_ = mode_enabled;
-  chrome::BrowserCommandController::From(view_->browser())
-      ->UpdateCommandEnabled(IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN, mode_enabled);
+  auto* command_controller =
+      chrome::BrowserCommandController::From(view_->browser());
+  command_controller->UpdateCommandEnabled(IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN,
+                                           mode_enabled);
+  command_controller->UpdateCommandEnabled(IDC_PEEK_ZEN_MODE_SIDEBAR,
+                                           mode_enabled);
+  if (!enabled_) {
+    side_peek_timer_.Stop();
+  }
 
   if (enabled_) {
     // When entering zen mode with pinned chrome, snap that chrome fully shown.
@@ -464,6 +496,11 @@ void ZenModeController::UpdateReveal(bool reveal_top, bool reveal_side) {
 
   if (!view_->ShouldDrawVerticalTabStrip()) {
     reveal_side = false;
+  }
+
+  // Keep the floating sidebar visible while a keyboard peek is active.
+  if (side_peek_timer_.IsRunning() && view_->ShouldDrawVerticalTabStrip()) {
+    reveal_side = true;
   }
 
   // Pinned VTS stays visible regardless of cursor position.

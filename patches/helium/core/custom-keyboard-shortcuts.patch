@@ -23,7 +23,7 @@
  BASE_DECLARE_FEATURE(kDbusSecretPortal);
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -1805,6 +1805,123 @@ are declared in tools/grit/grit_args.gni
+@@ -1805,6 +1805,126 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_IMPORT_SETTINGS_MENU_LABEL" desc="The app menu label to import bookmarks and settings.">
          Import bookmarks and settings...
        </message>
@@ -134,6 +134,9 @@
 +      </message>
 +      <message name="IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE" desc="Command name shown on the Settings shortcuts page for turning frameless mode on or off.">
 +        Toggle frameless mode
++      </message>
++      <message name="IDS_SHORTCUT_COMMAND_PEEK_ZEN_MODE_SIDEBAR" desc="Command name shown on the Settings shortcuts page for temporarily revealing the vertical tab strip in frameless mode.">
++        Peek vertical sidebar
 +      </message>
 +      <message name="IDS_SHORTCUT_COMMAND_TOGGLE_DEV_TOOLS" desc="Command name shown on the Settings shortcuts page for toggling Developer Tools.">
 +        Toggle developer tools

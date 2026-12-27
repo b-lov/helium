@@ -250,6 +250,8 @@ std::optional<BrowserShortcutCommandLabel> GetBrowserShortcutCommandLabel(
       return Label(IDS_SHORTCUT_COMMAND_SHOW_APP_MENU);
     case IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN:
       return Label(IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE_TOP_CHROME_PIN);
+    case IDC_PEEK_ZEN_MODE_SIDEBAR:
+      return Label(IDS_SHORTCUT_COMMAND_PEEK_ZEN_MODE_SIDEBAR);
     case IDC_TOGGLE_ZEN_MODE:
       return Label(IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE);
     case IDC_CARET_BROWSING_TOGGLE:

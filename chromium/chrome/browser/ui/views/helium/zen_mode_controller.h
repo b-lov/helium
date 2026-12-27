@@ -45,6 +45,10 @@ class ZenModeController : public ui::EventObserver,
   void ToggleSideChrome();
   void ToggleTopChrome();
 
+  // Temporarily reveals the floating vertical sidebar in zen mode, or hides it
+  // if a peek is already active.
+  void PeekSideChrome();
+
   // Reveals or hides zen mode chrome for a drag at `point`, in this view's
   // coordinates, and lets it hide once the drag leaves the window.
   void UpdateRevealForDrag(const gfx::Point& point);
@@ -89,6 +93,7 @@ class ZenModeController : public ui::EventObserver,
   void UpdateTopChromeLayout();
   void UpdateEventMonitor(bool enabled);
   void StartCollapseTimer(base::TimeDelta delay);
+  void OnSidePeekTimeout();
   bool IsLeavingSideGap(const gfx::Point& previous_point,
                         const gfx::Point& point) const;
   void UpdateRevealForPoint(const gfx::Point& point, int trigger_thickness);
@@ -112,6 +117,7 @@ class ZenModeController : public ui::EventObserver,
   gfx::SlideAnimation top_chrome_animation_;
   gfx::SlideAnimation side_chrome_animation_;
   base::OneShotTimer cursor_exit_timer_;
+  base::OneShotTimer side_peek_timer_;
   std::optional<gfx::Point> last_cursor_;
   bool enabled_ = false;
   bool reveal_paused_ = false;

@@ -825,7 +825,7 @@
 +    BrowserLayoutParams& params,
 +    float top_chrome_ratio) const {
 +#if BUILDFLAG(IS_LINUX)
-+  constexpr int kZenModeTopBorderHeight = 4;
++  constexpr int kZenModeTopBorderHeight = 0;
 +  if (top_chrome_ratio >= 1.0f || views().browser_view->bounds().y() > 0) {
 +    return;
 +  }
@@ -964,7 +964,7 @@
        if (ShouldToggleVerticalCollapse(prefs)) {
          auto* controller =
              tabs::VerticalTabStripStateController::From(browser_);
-@@ -1573,6 +1583,20 @@ void BrowserCommandController::HandleCom
+@@ -1573,6 +1583,27 @@ void BrowserCommandController::HandleCom
                                      time_stamp);
        break;
      }
@@ -972,6 +972,13 @@
 +      if (auto* browser_view =
 +              BrowserView::GetBrowserViewForBrowser(browser_)) {
 +        browser_view->zen_mode().ToggleTopChrome();
++      }
++      break;
++    }
++    case IDC_PEEK_ZEN_MODE_SIDEBAR: {
++      if (auto* browser_view =
++              BrowserView::GetBrowserViewForBrowser(browser_)) {
++        browser_view->zen_mode().PeekSideChrome();
 +      }
 +      break;
 +    }

@@ -105,23 +105,25 @@
  inline constexpr char kHeliumCenteredLocationBar[] =
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-@@ -469,6 +469,8 @@ void BrowserNativeWidgetMac::ValidateUse
+@@ -469,6 +469,9 @@ void BrowserNativeWidgetMac::ValidateUse
      case IDC_PRINT:
      case IDC_RELOAD:
      case IDC_CTRL_S_SHORTCUT:
 +    case IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN:
++    case IDC_PEEK_ZEN_MODE_SIDEBAR:
 +    case IDC_TOGGLE_ZEN_MODE:
      case IDC_SAVE_PAGE:
      case IDC_SELECT_NEXT_TAB:
      case IDC_SELECT_PREVIOUS_TAB:
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -119,6 +119,8 @@
+@@ -119,6 +119,9 @@
  #define IDC_BROWSER_LAYOUT_DYNAMIC      34086
  
  #define IDC_CTRL_S_SHORTCUT             34090
 +#define IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN 34091
 +#define IDC_TOGGLE_ZEN_MODE             34092
++#define IDC_PEEK_ZEN_MODE_SIDEBAR       34093
  
  // Tab group Commands
  #define IDC_ADD_NEW_TAB_TO_GROUP      34100
@@ -147,23 +149,25 @@
        {true,  false, false, true,  kVK_ANSI_L,            IDC_SHOW_DOWNLOADS},
 --- a/chrome/browser/ui/accelerator_table.cc
 +++ b/chrome/browser/ui/accelerator_table.cc
-@@ -66,6 +66,8 @@ constexpr AcceleratorMapping kAccelerato
+@@ -66,6 +66,9 @@ constexpr AcceleratorMapping kAccelerato
      {ui::VKEY_G, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_FIND_PREVIOUS},
      {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_FOCUS_LOCATION},
 +    {ui::VKEY_L, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
 +     IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN},
++    {ui::VKEY_SPACE, ui::EF_CONTROL_DOWN, IDC_PEEK_ZEN_MODE_SIDEBAR},
      {ui::VKEY_T, ui::EF_PLATFORM_ACCELERATOR, IDC_NEW_TAB},
      {ui::VKEY_O, ui::EF_PLATFORM_ACCELERATOR, IDC_OPEN_FILE},
      {ui::VKEY_P, ui::EF_PLATFORM_ACCELERATOR, IDC_PRINT},
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -2144,6 +2144,9 @@ void BrowserCommandController::InitComma
+@@ -2144,6 +2144,10 @@ void BrowserCommandController::InitComma
    // These are always enabled; the menu determines their menu item visibility.
    command_updater_->UpdateCommandEnabled(IDC_UPGRADE_DIALOG, true);
    command_updater_->UpdateCommandEnabled(IDC_HELIUM_SERVICES_OPEN, true);
 +  command_updater_->UpdateCommandEnabled(IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN,
 +                                         false);
++  command_updater_->UpdateCommandEnabled(IDC_PEEK_ZEN_MODE_SIDEBAR, false);
 +  command_updater_->UpdateCommandEnabled(IDC_TOGGLE_ZEN_MODE, normal_window);
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
    command_updater_->UpdateCommandEnabled(IDC_SCHEDULED_RESTART_DIALOG, true);
