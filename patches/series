@@ -401,6 +401,7 @@ helium/ui/infobar.patch
 helium/ui/reduce-text-button-height.patch
 helium/ui/pwa-toolbar.patch
 helium/ui/solid-separator-and-linux-tab-colors.patch
+helium/ui/match-toolbar-to-frame.patch
 helium/ui/frame-background.patch
 helium/ui/clean-incognito-guest-ntp.patch
 helium/ui/enable-fluent-scrollbar.patch
