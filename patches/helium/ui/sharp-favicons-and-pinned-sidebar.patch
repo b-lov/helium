@@ -28,18 +28,122 @@
        remove_image_scale ? image_rep.scale() : 1.f));
 --- a/chrome/browser/ui/views/tabs/tab/tab_icon.cc
 +++ b/chrome/browser/ui/views/tabs/tab/tab_icon.cc
-@@ -428,10 +428,12 @@
+@@ -8,6 +8,7 @@
+ #include "base/i18n/rtl.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/metrics/histogram_functions.h"
++#include "base/numerics/safe_conversions.h"
+ #include "base/time/default_tick_clock.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
+@@ -39,6 +40,7 @@
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/favicon_size.h"
+ #include "ui/gfx/image/image_skia_operations.h"
++#include "ui/gfx/image/image_skia_rep.h"
+ #include "ui/gfx/paint_throbber.h"
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/native_theme/native_theme.h"
+@@ -56,6 +58,70 @@
+ constexpr float kDiscardedFaviconOpacity = 0.5f;
+ constexpr int kLoadingAnimationStrokeWidthDp = 2;
+ 
++void PaintCrispFavicon(const views::View* view,
++                       gfx::Canvas* canvas,
++                       const gfx::ImageSkia& icon,
++                       const gfx::Rect& bounds,
++                       const cc::PaintFlags& flags) {
++  const float dsf = canvas->image_scale();
++  if (dsf <= 0.0f || icon.isNull()) {
++    return;
++  }
++
++  // Snap to integer physical pixels relative to the backing ui::Layer so
++  // favicons stay pixel-sharp at fractional display scales (e.g. 1.18x, 1.2x).
++  const views::View* layer_root = view;
++  while (layer_root->parent() && !layer_root->layer()) {
++    layer_root = layer_root->parent();
++  }
++  gfx::Point view_in_layer;
++  views::View::ConvertPointToTarget(view, layer_root, &view_in_layer);
++
++  const float layer_origin_px_x = view_in_layer.x() * dsf;
++  const float layer_origin_px_y = view_in_layer.y() * dsf;
++  const float slot_px_x = (view_in_layer.x() + bounds.x()) * dsf;
++  const float slot_px_y = (view_in_layer.y() + bounds.y()) * dsf;
++  const int slot_px_w = base::ClampRound(bounds.width() * dsf);
++  const int slot_px_h = base::ClampRound(bounds.height() * dsf);
++
++  gfx::ImageSkiaRep rep;
++  if (slot_px_w < 24 && slot_px_h < 24) {
++    // 1.0x..1.4x: blit native 16x16 bitmap 1:1 on physical pixels.
++    rep = icon.GetRepresentation(1.0f);
++  } else if (slot_px_w == 32 && slot_px_h == 32) {
++    rep = icon.GetRepresentation(2.0f);
++  } else {
++    const gfx::ImageSkia resized = gfx::ImageSkiaOperations::CreateResizedImage(
++        icon, skia::ImageOperations::RESIZE_LANCZOS3,
++        gfx::Size(bounds.width(), bounds.height()));
++    rep = resized.GetRepresentation(dsf);
++    if (rep.is_null() || rep.pixel_width() != slot_px_w ||
++        rep.pixel_height() != slot_px_h) {
++      rep = icon.GetRepresentation(2.0f);
++    }
++  }
++  if (rep.is_null()) {
++    canvas->DrawImageInt(icon, 0, 0, bounds.width(), bounds.height(),
++                         bounds.x(), bounds.y(), bounds.width(),
++                         bounds.height(), /*filter=*/true, flags);
++    return;
++  }
++
++  const int draw_w = rep.pixel_width();
++  const int draw_h = rep.pixel_height();
++  const int snapped_px_x =
++      base::ClampRound(slot_px_x + (slot_px_w - draw_w) * 0.5f);
++  const int snapped_px_y =
++      base::ClampRound(slot_px_y + (slot_px_h - draw_h) * 0.5f);
++
++  gfx::ScopedCanvas scoper(canvas);
++  canvas->UndoDeviceScaleFactor();
++  canvas->sk_canvas()->translate(snapped_px_x - layer_origin_px_x,
++                                 snapped_px_y - layer_origin_px_y);
++  canvas->DrawImageIntInPixel(rep, 0, 0, draw_w, draw_h, /*filter=*/false,
++                              flags);
++}
++
+ bool NetworkStateIsAnimated(tabs::TabNetworkState network_state) {
+   return network_state != tabs::TabNetworkState::kNone &&
+          network_state != tabs::TabNetworkState::kError;
+@@ -314,9 +380,7 @@
+   // . a circle in the bottom right (or left in rtl) of the favicon.
+   if (!icon.isNull()) {
+     canvas->SaveLayerAlpha(0xff);
+-    canvas->DrawImageInt(icon, 0, 0, bounds.width(), bounds.height(),
+-                         bounds.x(), bounds.y(), bounds.width(),
+-                         bounds.height(), false);
++    PaintCrispFavicon(this, canvas, icon, bounds, cc::PaintFlags());
+     cc::PaintFlags clear_flags;
+     clear_flags.setAntiAlias(true);
+     clear_flags.setBlendMode(SkBlendMode::kClear);
+@@ -428,10 +492,16 @@
    }
  
    const double discard_fraction = tab_discard_animation_.GetCurrentValue();
-+  cc::PaintFlags favicon_flags =
-+      GetDiscardedFaviconFlags(discard_fraction, GetWidget());
-+  favicon_flags.setFilterQuality(cc::PaintFlags::FilterQuality::kHigh);
-   canvas->DrawImageInt(icon, 0, 0, bounds.width(), bounds.height(), bounds.x(),
-                        bounds.y(), bounds.width(), bounds.height(),
+-  canvas->DrawImageInt(icon, 0, 0, bounds.width(), bounds.height(), bounds.x(),
+-                       bounds.y(), bounds.width(), bounds.height(),
 -                       /*filter=*/true,
 -                       GetDiscardedFaviconFlags(discard_fraction, GetWidget()));
-+                       /*filter=*/true, favicon_flags);
++  cc::PaintFlags favicon_flags =
++      GetDiscardedFaviconFlags(discard_fraction, GetWidget());
++  if (scoped_canvas) {
++    favicon_flags.setFilterQuality(cc::PaintFlags::FilterQuality::kHigh);
++    canvas->DrawImageInt(icon, 0, 0, bounds.width(), bounds.height(),
++                         bounds.x(), bounds.y(), bounds.width(),
++                         bounds.height(), /*filter=*/true, favicon_flags);
++  } else {
++    PaintCrispFavicon(this, canvas, icon, bounds, favicon_flags);
++  }
  
    // Emits a custom event when the favicon finishes fading out.
    if (discard_fraction == 1.0) {
