@@ -1,0 +1,103 @@
+--- a/ui/base/resource/resource_scale_factor.cc
++++ b/ui/base/resource/resource_scale_factor.cc
+@@ -34,7 +34,7 @@
+ // larger one. For example, assume 1.20 is requested but only 1.0 and 2.0 are
+ // supported. In that case, not fall back to 2.0 but 1.0, and then expand
+ // the image to 1.20.
+-const float kFallbackToSmallerScaleDiff = 0.20f;
++const float kFallbackToSmallerScaleDiff = 0.0f;
+ 
+ }  // namespace
+ 
+--- a/ui/gfx/canvas.cc
++++ b/ui/gfx/canvas.cc
+@@ -596,8 +596,12 @@
+   }
+ 
+   cc::PaintFlags flags(original_flags);
+-  flags.setFilterQuality(filter ? cc::PaintFlags::FilterQuality::kLow
+-                                : cc::PaintFlags::FilterQuality::kNone);
++  if (!filter) {
++    flags.setFilterQuality(cc::PaintFlags::FilterQuality::kNone);
++  } else if (original_flags.getFilterQuality() <
++             cc::PaintFlags::FilterQuality::kMedium) {
++    flags.setFilterQuality(cc::PaintFlags::FilterQuality::kLow);
++  }
+   flags.setShader(CreateImageRepShaderForScale(
+       image_rep, SkTileMode::kRepeat, SkTileMode::kRepeat, shader_scale,
+       remove_image_scale ? image_rep.scale() : 1.f));
+--- a/chrome/browser/ui/views/tabs/tab/tab_icon.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_icon.cc
+@@ -428,10 +428,12 @@
+   }
+ 
+   const double discard_fraction = tab_discard_animation_.GetCurrentValue();
++  cc::PaintFlags favicon_flags =
++      GetDiscardedFaviconFlags(discard_fraction, GetWidget());
++  favicon_flags.setFilterQuality(cc::PaintFlags::FilterQuality::kHigh);
+   canvas->DrawImageInt(icon, 0, 0, bounds.width(), bounds.height(), bounds.x(),
+                        bounds.y(), bounds.width(), bounds.height(),
+-                       /*filter=*/true,
+-                       GetDiscardedFaviconFlags(discard_fraction, GetWidget()));
++                       /*filter=*/true, favicon_flags);
+ 
+   // Emits a custom event when the favicon finishes fading out.
+   if (discard_fraction == 1.0) {
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -1065,7 +1065,9 @@
+ 
+       int top_offset = vertical_tab_strip_animation.top_offset;
+       if (zen.enabled) {
+-        top_offset = ScaleExtent(top_offset, zen.top_chrome_ratio);
++        top_offset = (!zen.floating_vertical_tab_strip && !zen.top_pinned)
++                         ? 0
++                         : ScaleExtent(top_offset, zen.top_chrome_ratio);
+       }
+ 
+       const int vertical_tab_strip_height =
+@@ -1157,15 +1159,19 @@
+         layout.AddChild(views().top_container, gfx::Rect());
+ 
+     // Calculate the params for laying out the top container.
++    const bool floating_top_chrome =
++        zen.enabled && !zen.top_pinned;
++    const bool vts_pinned_with_floating_top =
++        floating_top_chrome &&
++        layout_data_->tab_strip_type == TabStripType::kVertical &&
++        !zen.floating_vertical_tab_strip;
+     const BrowserLayoutParams& parent_params =
+-        layout_data_->tab_strip_type == TabStripType::kVertical
++        (layout_data_->tab_strip_type == TabStripType::kVertical &&
++         !vts_pinned_with_floating_top)
+             ? top_container_parent_params
+             : params;
+     auto top_container_params =
+         parent_params.InLocalCoordinates(parent_params.visual_client_area);
+-
+-    const bool floating_top_chrome =
+-        zen.enabled && !zen.top_pinned;
+     if (floating_top_chrome) {
+       const int avail_w = std::max(
+           0, top_container_params.visual_client_area.width() -
+@@ -1195,7 +1201,7 @@
+     }
+ 
+     if (layout_data_->tab_strip_type == TabStripType::kVertical &&
+-        !zen.floating_vertical_tab_strip) {
++        !zen.floating_vertical_tab_strip && !vts_pinned_with_floating_top) {
+       auto& top_container_children = top_container_layout.children;
+       auto bookmarks_child = top_container_children.find(views().bookmark_bar);
+       if (bookmarks_child != top_container_children.end() &&
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -905,7 +905,8 @@
+   int top_padding = 0;
+   BrowserView* const browser = browser_view();
+   if (browser && browser->zen_mode().IsEnabled()) {
+-    const float ratio = browser->zen_mode().IsSideChromePinned()
++    const float ratio = (browser->zen_mode().IsSideChromePinned() &&
++                         browser->zen_mode().IsTopChromePinned())
+                             ? 1.0f - browser->zen_mode().GetTopChromeRevealRatio()
+                             : 1.0f;
+     top_padding = base::ClampRound(

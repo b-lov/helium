@@ -509,3 +509,4 @@ helium/windows/updater/helper.patch
 helium/windows/updater/update-notifications.patch
 
 helium/ui/layout/perfect-browser-enhancements.patch
+helium/ui/sharp-favicons-and-pinned-sidebar.patch
