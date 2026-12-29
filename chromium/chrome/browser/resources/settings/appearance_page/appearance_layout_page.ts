@@ -68,6 +68,7 @@ export class SettingsAppearanceLayoutPageElement extends
   protected accessor zenModeSidebarPinnedPref_: PrefObject<boolean>|undefined =
       undefined;
   protected accessor zenModeHideDelayOptions_: DropdownMenuOptionList = [
+    {value: 0, name: '0 s (off)'},
     {value: 500, name: '0.5 s'},
     {value: 1000, name: '1 s'},
     {value: 1500, name: '1.5 s'},

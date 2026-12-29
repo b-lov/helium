@@ -111,6 +111,7 @@ class ZenModeController : public ui::EventObserver,
   void StartCollapseTimer(base::TimeDelta delay);
   void OnSidePeekTimeout();
   void OnTopPeekTimeout();
+  void OnTabSwitchControlReleased();
   bool IsLeavingSideGap(const gfx::Point& previous_point,
                         const gfx::Point& point) const;
   void UpdateRevealForPoint(const gfx::Point& point, int trigger_thickness);
@@ -137,6 +138,9 @@ class ZenModeController : public ui::EventObserver,
   base::OneShotTimer side_peek_timer_;
   base::OneShotTimer top_peek_timer_;
   bool observing_focus_ = false;
+  bool side_peek_waiting_for_ctrl_release_ = false;
+  bool side_peek_pinned_open_ = false;
+  bool top_peek_pinned_open_ = false;
   std::optional<gfx::Point> last_cursor_;
   bool enabled_ = false;
   bool reveal_paused_ = false;
