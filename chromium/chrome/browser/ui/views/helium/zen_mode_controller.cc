@@ -225,24 +225,10 @@ void ZenModeController::PeekSideChrome() {
     return;
   }
 
-  if (side_peek_timer_.IsRunning() || side_peek_waiting_for_ctrl_release_ ||
-      side_peek_pinned_open_) {
-    side_peek_timer_.Stop();
-    side_peek_waiting_for_ctrl_release_ = false;
-    side_peek_pinned_open_ = false;
-    UpdateReveal(top_chrome_animation_.IsShowing(), /*reveal_side=*/false);
-    return;
-  }
-
   cursor_exit_timer_.Stop();
-  const base::TimeDelta delay = GetSidebarHideDelay();
-  if (delay.is_zero()) {
-    side_peek_pinned_open_ = true;
-  } else {
-    side_peek_timer_.Start(FROM_HERE, delay,
-                           base::BindOnce(&ZenModeController::OnSidePeekTimeout,
-                                          base::Unretained(this)));
-  }
+  side_peek_timer_.Stop();
+  side_peek_pinned_open_ = false;
+  side_peek_waiting_for_ctrl_release_ = true;
   UpdateReveal(top_chrome_animation_.IsShowing(), /*reveal_side=*/true);
 }
 
@@ -910,16 +896,13 @@ void ZenModeController::OnEvent(const ui::Event& event) {
     if (side_peek_waiting_for_ctrl_release_) {
       const ui::KeyboardCode code = event.AsKeyEvent()->key_code();
       if (code == ui::VKEY_CONTROL || code == ui::VKEY_LCONTROL ||
-          code == ui::VKEY_RCONTROL || !event.IsControlDown()) {
+          code == ui::VKEY_RCONTROL) {
         OnTabSwitchControlReleased();
       }
     }
     return;
   }
   if (event.type() == ui::EventType::kKeyPressed) {
-    if (side_peek_waiting_for_ctrl_release_ && !event.IsControlDown()) {
-      OnTabSwitchControlReleased();
-    }
     if (enabled_ && event.AsKeyEvent()->key_code() == ui::VKEY_ESCAPE) {
       const bool top_open = !IsTopChromePinned() && IsTopChromeShowing();
       const bool side_open = !IsSideChromePinned() &&
@@ -948,9 +931,6 @@ void ZenModeController::OnEvent(const ui::Event& event) {
   }
   if (!enabled_ || !event.IsMouseEvent()) {
     return;
-  }
-  if (side_peek_waiting_for_ctrl_release_ && !event.IsControlDown()) {
-    OnTabSwitchControlReleased();
   }
 
   // Mouse exit events can also come from internal view transitions. Only use
